@@ -1,0 +1,2225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#7B61FF" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>Little Chess Friends</title>
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    :root {
+      --bg: #F5F2FF;
+      --panel: #FFFFFF;
+      --panel-border: #DFD6F7;
+      --shadow: 0 4px 0 rgba(102, 84, 168, 0.2);
+      --ink: #2C264A;
+      --accent: #7B61FF;
+      --accent-pink: #FF6B9D;
+      --accent-green: #4CC38A;
+      --accent-gold: #FFD43B;
+      --radius: 20px;
+
+      /* Board theme: Classic Cream & Friendly Slate (matches real white & black squares!) */
+      --sq-light: #FFFDF4;
+      --sq-dark: #5B647D;
+      --board-frame: #8B6B4F;
+      --board-border: #6E5138;
+    }
+
+    body.theme-meadow {
+      --sq-light: #FFFBE8;
+      --sq-dark: #74C493;
+      --board-frame: #6B9E78;
+      --board-border: #4D7C59;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+      background: var(--bg);
+      font-family: "Comic Sans MS", "Fredoka", "Nunito", system-ui, -apple-system, sans-serif;
+      color: var(--ink);
+    }
+
+    /* Frame-0 cheerful loading screen */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 300;
+      background: rgba(245, 242, 255, 0.98);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+    }
+    #loading-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .loader-bounce {
+      width: 96px;
+      height: 96px;
+      animation: bouncePop 0.9s ease-in-out infinite;
+    }
+    @keyframes bouncePop {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-10px) scale(1.06); }
+    }
+
+    /* Main responsive workspace WITH bottom dead-space bumper for Samsung Tab S9 FE! */
+    #app {
+      display: grid;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      padding: 8px 8px max(8px, env(safe-area-inset-bottom)) 8px;
+      gap: 8px;
+      grid-template-columns: 156px 1fr 224px;
+      grid-template-rows: 1fr 60px;
+      grid-template-areas:
+        "nav stage side"
+        "guard guard guard";
+      align-items: stretch;
+      justify-items: stretch;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 3px solid var(--panel-border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 8px;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    /* Left mode navigation rail */
+    #nav-panel {
+      grid-area: nav;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      justify-content: space-between;
+    }
+
+    .nav-modes {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .nav-utils {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .kid-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      border: 3px solid #DDD3F5;
+      border-radius: 16px;
+      background: #FAF8FF;
+      color: var(--ink);
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 14px;
+      padding: 8px 8px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #CFC1EE;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease;
+      touch-action: none;
+      min-height: 46px;
+    }
+
+    .kid-btn:active {
+      transform: translateY(2px) scale(0.97);
+      box-shadow: 0 1px 0 #CFC1EE;
+    }
+
+    .kid-btn svg {
+      width: 26px;
+      height: 26px;
+      flex-shrink: 0;
+      pointer-events: none;
+    }
+
+    .kid-btn.mode-btn {
+      justify-content: flex-start;
+      padding: 8px 10px;
+      min-height: 52px;
+      text-align: left;
+      line-height: 1.1;
+    }
+
+    .kid-btn.active {
+      background: linear-gradient(180deg, #9882FF 0%, #7B61FF 100%);
+      border-color: #5B40DE;
+      color: #FFFFFF;
+      box-shadow: 0 4px 0 #4B32C2;
+    }
+
+    .kid-btn.gold {
+      background: linear-gradient(180deg, #FFE66D 0%, #FFD13B 100%);
+      border-color: #E0A200;
+      color: #4A3200;
+      box-shadow: 0 4px 0 #C48A00;
+    }
+
+    .kid-btn.green {
+      background: linear-gradient(180deg, #7CE5B1 0%, #4CC38A 100%);
+      border-color: #2D9A66;
+      color: #0B4026;
+      box-shadow: 0 4px 0 #217C50;
+    }
+
+    .kid-btn.pink {
+      background: linear-gradient(180deg, #FF94B8 0%, #FF6B9D 100%);
+      border-color: #DB4579;
+      color: #FFFFFF;
+      box-shadow: 0 4px 0 #B83160;
+    }
+
+    .kid-btn.small-util {
+      min-height: 42px;
+      padding: 4px;
+      font-size: 12px;
+    }
+
+    /* Center chess board stage */
+    #stage {
+      grid-area: stage;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-width: 0;
+      min-height: 0;
+      position: relative;
+    }
+
+    /* Friendly speech banner above board */
+    #coach-banner {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: #FFFFFF;
+      border: 3px solid var(--panel-border);
+      border-radius: 999px;
+      padding: 5px 16px;
+      box-shadow: 0 3px 0 rgba(102, 84, 168, 0.14);
+      max-width: 100%;
+      min-height: 40px;
+      cursor: pointer;
+    }
+
+    #coach-banner:active {
+      transform: scale(0.98);
+    }
+
+    #coach-text {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #board-wrap {
+      position: relative;
+      background: var(--board-frame);
+      border: 6px solid var(--board-border);
+      border-radius: 22px;
+      padding: 8px;
+      box-shadow: 0 10px 26px rgba(44, 38, 74, 0.2), 0 5px 0 var(--board-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+
+    #board {
+      position: relative;
+      display: grid;
+      width: 100%;
+      height: 100%;
+      border-radius: 13px;
+      overflow: hidden;
+      border: 3px solid rgba(0, 0, 0, 0.18);
+      touch-action: none;
+    }
+
+    .sq {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: none;
+      transition: background-color 0.12s ease;
+    }
+
+    .sq.light { background: var(--sq-light); }
+    .sq.dark  { background: var(--sq-dark); }
+
+    .sq.selected {
+      box-shadow: inset 0 0 0 5px #FFD43B, inset 0 0 22px rgba(255, 212, 59, 0.65);
+      z-index: 2;
+    }
+
+    .sq.last-from {
+      box-shadow: inset 0 0 0 3px rgba(255, 212, 59, 0.55);
+    }
+    .sq.last-to {
+      box-shadow: inset 0 0 0 4px rgba(123, 97, 255, 0.55);
+    }
+
+    .sq.king-danger {
+      box-shadow: inset 0 0 0 5px #FF5252, inset 0 0 22px rgba(255, 82, 82, 0.55);
+      animation: dangerPulse 0.7s ease-in-out infinite;
+    }
+
+    @keyframes dangerPulse {
+      0%, 100% { box-shadow: inset 0 0 0 5px #FF5252, inset 0 0 14px rgba(255, 82, 82, 0.45); }
+      50% { box-shadow: inset 0 0 0 7px #FF5252, inset 0 0 28px rgba(255, 82, 82, 0.8); }
+    }
+
+    /* Legal move stepping-stone indicator */
+    .move-dot {
+      width: 38%;
+      height: 38%;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #9BF6C6, #32C27A);
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 3px 8px rgba(16, 110, 62, 0.45);
+      pointer-events: none;
+      animation: dotPulse 1.1s ease-in-out infinite;
+      z-index: 4;
+    }
+
+    .sq.hint-sq .move-dot,
+    .sq.hint-sq .capture-ring {
+      animation: hintBounce 0.55s ease-in-out infinite !important;
+      border-color: #FFD43B !important;
+      box-shadow: 0 0 18px #FFD43B !important;
+    }
+
+    @keyframes dotPulse {
+      0%, 100% { transform: scale(0.92); opacity: 0.92; }
+      50% { transform: scale(1.1); opacity: 1; }
+    }
+
+    @keyframes hintBounce {
+      0%, 100% { transform: scale(0.95); }
+      50% { transform: scale(1.28); }
+    }
+
+    .capture-ring {
+      position: absolute;
+      inset: 6%;
+      border-radius: 50%;
+      border: 5px solid #FF5C8D;
+      background: rgba(255, 92, 141, 0.16);
+      box-shadow: 0 0 12px rgba(255, 92, 141, 0.6);
+      pointer-events: none;
+      animation: dotPulse 0.95s ease-in-out infinite;
+      z-index: 4;
+    }
+
+    .star-target-ring {
+      position: absolute;
+      inset: 8%;
+      border-radius: 50%;
+      border: 4px dashed #4CC38A;
+      background: rgba(76, 195, 138, 0.18);
+      pointer-events: none;
+      animation: spinSlow 6s linear infinite;
+      z-index: 2;
+    }
+
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .piece-el {
+      width: 86%;
+      height: 86%;
+      pointer-events: none;
+      position: relative;
+      z-index: 3;
+      transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+      filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.28));
+    }
+
+    /* Soft glow halo for dark pieces on dark squares so they ALWAYS pop clearly! */
+    .sq.dark .piece-el.piece-b {
+      filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.72)) drop-shadow(0 3px 3px rgba(0, 0, 0, 0.35));
+    }
+
+    .sq.selected .piece-el {
+      transform: translateY(-4px) scale(1.1);
+    }
+
+    .piece-el.wiggle {
+      animation: pieceWiggle 0.35s ease;
+    }
+
+    @keyframes pieceWiggle {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-7px) rotate(-6deg); }
+      75% { transform: translateX(7px) rotate(6deg); }
+    }
+
+    .piece-el.pop-in {
+      animation: popIn 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.45) translateY(-10px); }
+      100% { transform: scale(1) translateY(0); }
+    }
+
+    .star-el {
+      width: 74%;
+      height: 74%;
+      pointer-events: none;
+      position: relative;
+      z-index: 3;
+      animation: starFloat 1.5s ease-in-out infinite;
+      filter: drop-shadow(0 3px 5px rgba(212, 146, 0, 0.45));
+    }
+
+    @keyframes starFloat {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-5px) scale(1.08); }
+    }
+
+    /* Animated path & sparkle FX overlay */
+    #fx-layer {
+      position: absolute;
+      inset: 8px;
+      pointer-events: none;
+      z-index: 10;
+      overflow: hidden;
+      border-radius: 13px;
+    }
+
+    /* Right contextual panel (Piece Picker / Puzzle Levels / Sandbox Tray / Play Controls) */
+    #side-panel {
+      grid-area: side;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow: hidden;
+    }
+
+    .side-title {
+      font-size: 16px;
+      font-weight: 800;
+      text-align: center;
+      margin: 0;
+      color: var(--ink);
+    }
+
+    .piece-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      flex: 1;
+      min-height: 0;
+      align-content: start;
+    }
+
+    .piece-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      background: #FAF8FF;
+      border: 3px solid #E1D8F7;
+      border-radius: 16px;
+      padding: 6px 4px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #CFC1EE;
+      touch-action: none;
+      min-height: 76px;
+    }
+
+    .piece-card:active {
+      transform: translateY(2px) scale(0.96);
+    }
+
+    .piece-card.active {
+      background: #FFF0F6;
+      border-color: #FF6B9D;
+      box-shadow: 0 3px 0 #D94678;
+    }
+
+    .piece-card svg {
+      width: 44px;
+      height: 44px;
+      pointer-events: none;
+    }
+
+    .piece-card-name {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .piece-stars {
+      font-size: 11px;
+      line-height: 1;
+      color: #F5A623;
+      letter-spacing: 1px;
+    }
+
+    .level-pills {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+    }
+
+    .lvl-btn {
+      height: 36px;
+      border-radius: 12px;
+      border: 3px solid #DDD3F5;
+      background: #FAF8FF;
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 14px;
+      color: var(--ink);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+
+    .lvl-btn.done {
+      background: #FFF4C2;
+      border-color: #F2B705;
+      color: #6B4900;
+    }
+
+    .lvl-btn.active {
+      background: #7B61FF;
+      border-color: #543BD1;
+      color: #FFFFFF;
+    }
+
+    .info-box {
+      background: #F6F2FF;
+      border: 2px solid #E1D8F7;
+      border-radius: 14px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.3;
+      text-align: center;
+    }
+
+    .sandbox-color-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .turn-pill {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px;
+      border-radius: 16px;
+      font-size: 15px;
+      font-weight: 800;
+      border: 3px solid #DDD3F5;
+      background: #FFFDF4;
+    }
+    .turn-pill.black-turn {
+      background: #464266;
+      color: #FFFFFF;
+      border-color: #2C264A;
+    }
+
+    .side-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: auto;
+    }
+
+    /* Bottom dead-space guard bumper (keeps fingers away from Android's swipe-up taskbar!) */
+    #bottom-guard {
+      grid-area: guard;
+      border-radius: 16px;
+      background: repeating-linear-gradient(
+        -45deg,
+        #EAE3FF,
+        #EAE3FF 14px,
+        #DFD5FA 14px,
+        #DFD5FA 28px
+      );
+      border: 3px dashed #C7B8F0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      opacity: 0.9;
+      touch-action: none;
+    }
+
+    #bottom-guard .gdot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      opacity: 0.7;
+      pointer-events: none;
+    }
+
+    /* Portrait mode */
+    @media (orientation: portrait) {
+      #app {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr auto 36px;
+        grid-template-areas:
+          "nav"
+          "stage"
+          "side"
+          "guard";
+        padding: 6px 6px max(6px, env(safe-area-inset-bottom)) 6px;
+        gap: 6px;
+      }
+
+      #nav-panel {
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+        padding: 6px;
+      }
+      .nav-modes {
+        flex-direction: row;
+        flex: 1;
+        gap: 5px;
+      }
+      .kid-btn.mode-btn {
+        flex: 1;
+        min-height: 44px;
+        padding: 5px 6px;
+        justify-content: center;
+        font-size: 12px;
+      }
+      .kid-btn.mode-btn span { display: none; }
+      .nav-utils {
+        display: flex;
+        gap: 5px;
+      }
+
+      #side-panel {
+        padding: 6px;
+        gap: 6px;
+      }
+      .piece-grid {
+        grid-template-columns: repeat(6, 1fr);
+        gap: 5px;
+      }
+      .piece-card {
+        min-height: 58px;
+        padding: 4px 2px;
+      }
+      .piece-card svg { width: 32px; height: 32px; }
+      .piece-card-name { font-size: 10px; }
+      .info-box { display: none; }
+    }
+
+    /* Compact landscape tablets (1024x600 etc.) */
+    @media (orientation: landscape) and (max-height: 620px) {
+      #app {
+        grid-template-columns: 140px 1fr 196px;
+        grid-template-rows: 1fr 46px;
+        gap: 6px;
+        padding: 5px 5px max(5px, env(safe-area-inset-bottom)) 5px;
+      }
+      .panel { padding: 6px; border-radius: 15px; }
+      .kid-btn.mode-btn { min-height: 42px; font-size: 13px; padding: 5px 8px; }
+      .piece-card { min-height: 60px; padding: 4px 2px; }
+      .piece-card svg { width: 34px; height: 34px; }
+      #coach-banner { min-height: 34px; padding: 3px 12px; }
+      #coach-text { font-size: 13px; }
+    }
+
+    /* Celebration Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(44, 38, 74, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 200;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .win-card {
+      background: #FFFDF8;
+      border: 5px solid #FFD43B;
+      border-radius: 30px;
+      padding: 24px 30px;
+      text-align: center;
+      max-width: 380px;
+      width: 92vw;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.28);
+      animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .win-card h2 {
+      margin: 10px 0 6px;
+      font-size: 28px;
+      color: var(--ink);
+    }
+
+    .win-card p {
+      margin: 0 0 18px;
+      font-size: 16px;
+      font-weight: 700;
+      color: #6B628A;
+    }
+
+    .win-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+    }
+
+    .win-actions .kid-btn {
+      flex: 1;
+      min-height: 54px;
+      font-size: 17px;
+    }
+
+    /* Sparkle burst particles */
+    .sparkle-p {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      pointer-events: none;
+      animation: sparkFly 0.65s ease-out forwards;
+    }
+
+    @keyframes sparkFly {
+      0% { transform: translate(0, 0) scale(1); opacity: 1; }
+      100% { transform: translate(var(--dx), var(--dy)) scale(0.1); opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Frame-0 Loading Screen -->
+  <div id="loading-screen" role="status">
+    <svg class="loader-bounce" viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="44" fill="#FFE66D" stroke="#7B61FF" stroke-width="6"/>
+      <path d="M34 72 H66 L62 52 C62 42 57 38 50 38 C43 38 38 42 38 52 Z" fill="#FFFDF7" stroke="#2C264A" stroke-width="4" stroke-linejoin="round"/>
+      <circle cx="50" cy="30" r="14" fill="#FFFDF7" stroke="#2C264A" stroke-width="4"/>
+      <circle cx="45" cy="29" r="2.5" fill="#2C264A"/>
+      <circle cx="55" cy="29" r="2.5" fill="#2C264A"/>
+      <path d="M45 34 Q50 38 55 34" fill="none" stroke="#2C264A" stroke-width="2.6" stroke-linecap="round"/>
+    </svg>
+    <h2 style="margin:0; font-size:24px;">Setting up the Chess Friends...</h2>
+  </div>
+
+  <div id="app">
+    <!-- Left Navigation Rail -->
+    <div id="nav-panel" class="panel" aria-label="Game Modes">
+      <div class="nav-modes">
+        <button class="kid-btn mode-btn active" data-mode="meet" title="Meet the Pieces">
+          <svg viewBox="0 0 32 32" fill="none">
+            <circle cx="16" cy="11" r="6" fill="#FFD43B" stroke="currentColor" stroke-width="2.4"/>
+            <path d="M9 27 C9 20 12 17 16 17 C20 17 23 20 23 27 Z" fill="#FFF" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/>
+          </svg>
+          <span>Meet<br/>Pieces</span>
+        </button>
+
+        <button class="kid-btn mode-btn" data-mode="stars" title="Star Catcher Game">
+          <svg viewBox="0 0 32 32" fill="none">
+            <path d="M16 3 L19.8 11.2 L28.8 12.2 L22.1 18.2 L24 27 L16 22.5 L8 27 L9.9 18.2 L3.2 12.2 L12.2 11.2 Z" fill="#FFD43B" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
+          </svg>
+          <span>Catch<br/>Stars!</span>
+        </button>
+
+        <button class="kid-btn mode-btn" data-mode="sandbox" title="Free Play & Colour Sort">
+          <svg viewBox="0 0 32 32" fill="none">
+            <rect x="4" y="4" width="12" height="12" rx="2" fill="#FFF" stroke="currentColor" stroke-width="2.2"/>
+            <rect x="16" y="4" width="12" height="12" rx="2" fill="#5B647D" stroke="currentColor" stroke-width="2.2"/>
+            <rect x="4" y="16" width="12" height="12" rx="2" fill="#5B647D" stroke="currentColor" stroke-width="2.2"/>
+            <rect x="16" y="16" width="12" height="12" rx="2" fill="#FFF" stroke="currentColor" stroke-width="2.2"/>
+          </svg>
+          <span>Free<br/>Play</span>
+        </button>
+
+        <button class="kid-btn mode-btn" data-mode="play" title="Friendly Mini Chess">
+          <svg viewBox="0 0 32 32" fill="none">
+            <path d="M6 24 L8 10 L13 15 L16 7 L19 15 L24 10 L26 24 Z" fill="#FFD43B" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/>
+          </svg>
+          <span>Play<br/>Chess</span>
+        </button>
+      </div>
+
+      <div class="nav-utils">
+        <button id="btn-sound" class="kid-btn small-util" title="Sound & Voice On/Off">
+          <svg id="ico-snd-on" viewBox="0 0 32 32" fill="none">
+            <path d="M6 12 H12 L19 6 V26 L12 20 H6 Z" fill="#FFD43B" stroke="#2C264A" stroke-width="2.4" stroke-linejoin="round"/>
+            <path d="M23 11 C25.5 13.5 25.5 18.5 23 21" stroke="#2C264A" stroke-width="2.6" stroke-linecap="round"/>
+          </svg>
+          <svg id="ico-snd-off" viewBox="0 0 32 32" fill="none" style="display:none;">
+            <path d="M6 12 H12 L19 6 V26 L12 20 H6 Z" fill="#DDD" stroke="#2C264A" stroke-width="2.4" stroke-linejoin="round"/>
+            <path d="M23 12 L29 20 M29 12 L23 20" stroke="#FF5C8D" stroke-width="2.8" stroke-linecap="round"/>
+          </svg>
+        </button>
+
+        <button id="btn-theme" class="kid-btn small-util" title="Switch Board Colours">
+          <svg viewBox="0 0 32 32" fill="none">
+            <rect x="5" y="5" width="11" height="11" rx="2" fill="#FFFDF4" stroke="#2C264A" stroke-width="2"/>
+            <rect x="16" y="5" width="11" height="11" rx="2" fill="#74C493" stroke="#2C264A" stroke-width="2"/>
+            <rect x="5" y="16" width="11" height="11" rx="2" fill="#5B647D" stroke="#2C264A" stroke-width="2"/>
+            <rect x="16" y="16" width="11" height="11" rx="2" fill="#FFFDF4" stroke="#2C264A" stroke-width="2"/>
+          </svg>
+        </button>
+
+        <button id="btn-fullscreen" class="kid-btn small-util" title="Fullscreen" style="grid-column: span 2;">
+          <svg viewBox="0 0 24 24" fill="none" style="width:20px;height:20px;">
+            <path d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15" stroke="#2C264A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Full</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Center Chess Board Stage -->
+    <div id="stage">
+      <div id="coach-banner" title="Tap to hear tip again">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;">
+          <path d="M4 9 H8 L14 4 V20 L8 15 H4 Z" fill="#7B61FF"/>
+          <path d="M17.5 8.5 C19.5 10.5 19.5 13.5 17.5 15.5" stroke="#7B61FF" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+        <span id="coach-text">Tap a glowing dot to move!</span>
+      </div>
+
+      <div id="board-wrap">
+        <div id="board" role="grid" aria-label="Chess Board"></div>
+        <div id="fx-layer"></div>
+      </div>
+    </div>
+
+    <!-- Right Context Panel -->
+    <div id="side-panel" class="panel"></div>
+
+    <!-- Bottom Dead-Space Guard Bumper -->
+    <div id="bottom-guard" aria-hidden="true">
+      <span class="gdot" style="background:#7B61FF;"></span>
+      <span class="gdot" style="background:#FF6B9D;"></span>
+      <span class="gdot" style="background:#FFD43B;"></span>
+      <span class="gdot" style="background:#4CC38A;"></span>
+      <span class="gdot" style="background:#48BFE3;"></span>
+    </div>
+  </div>
+
+  <!-- Celebration Modal -->
+  <div id="win-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="win-card">
+      <svg width="86" height="86" viewBox="0 0 100 100" style="animation: bouncePop 0.9s ease-in-out infinite;">
+        <path d="M50 6 L62 34 L92 38 L70 59 L76 90 L50 75 L24 90 L30 59 L8 38 L38 34 Z" fill="#FFD43B" stroke="#D99B00" stroke-width="5" stroke-linejoin="round"/>
+        <circle cx="40" cy="48" r="4.5" fill="#2C264A"/>
+        <circle cx="60" cy="48" r="4.5" fill="#2C264A"/>
+        <path d="M42 59 Q50 67 58 59" fill="none" stroke="#2C264A" stroke-width="4" stroke-linecap="round"/>
+      </svg>
+      <h2 id="win-title">Yay! Super Star!</h2>
+      <p id="win-sub">You caught every star!</p>
+      <div class="win-actions">
+        <button id="win-btn-replay" class="kid-btn">Again</button>
+        <button id="win-btn-next" class="kid-btn green">Next!</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // =========================================================================
+    // 1. FRIENDLY CHESS CHARACTERS (Custom Adorable SVGs — Unmistakable Silhouettes!)
+    // =========================================================================
+    const PIECE_INFO = {
+      P: {
+        name: 'Pawn',
+        kidName: 'Baby Pawn',
+        tip: 'Baby Pawn takes 1 little step forward — and catches treats diagonally!',
+        shortTip: 'Steps forward 1 square (or 2 on the first step!)'
+      },
+      R: {
+        name: 'Rook',
+        kidName: 'Castle Rook',
+        tip: 'Castle Rook zooms straight like a train — up, down, left, or right!',
+        shortTip: 'Zooms straight up, down, left & right!'
+      },
+      B: {
+        name: 'Bishop',
+        kidName: 'Wizard Bishop',
+        tip: 'Wizard Bishop slides on diagonals — and ALWAYS stays on its own square colour!',
+        shortTip: 'Slides diagonally on ONE square colour!'
+      },
+      N: {
+        name: 'Knight',
+        kidName: 'Horsey Knight',
+        tip: 'Horsey Knight hops in an L shape — 1, 2, turn — and JUMPS right over trees!',
+        shortTip: 'Hops in an L shape & jumps over trees!'
+      },
+      Q: {
+        name: 'Queen',
+        kidName: 'Super Queen',
+        tip: 'Super Queen can zoom straight OR diagonally — anywhere she wants!',
+        shortTip: 'Goes straight OR diagonal, super far!'
+      },
+      K: {
+        name: 'King',
+        kidName: 'Happy King',
+        tip: 'Happy King takes 1 royal step in any direction!',
+        shortTip: 'Takes 1 careful step in any direction!'
+      }
+    };
+
+    const PIECE_ORDER = ['P', 'R', 'B', 'N', 'Q', 'K'];
+
+    function pieceSvg(type, color = 'w') {
+      const isW = color === 'w';
+      const body = isW ? '#FFFDF7' : '#4E4970';
+      const shade = isW ? '#EFE2C9' : '#3A3557';
+      const ink = isW ? '#2C264A' : '#1B1830';
+      const accent = isW ? '#FFD43B' : '#FFCA3A';
+      const cheek = isW ? '#FFB0C8' : '#FF8FB3';
+      const eyeDot = isW ? '#2C264A' : '#FFFFFF';
+      const eyeShine = isW ? '#FFFFFF' : '#2C264A';
+
+      const face = (cx, cy, r = 3.2) => `
+        <circle cx="${cx - 7.5}" cy="${cy}" r="${r}" fill="${eyeDot}"/>
+        <circle cx="${cx + 7.5}" cy="${cy}" r="${r}" fill="${eyeDot}"/>
+        <circle cx="${cx - 8.5}" cy="${cy - 1}" r="${r * 0.38}" fill="${eyeShine}"/>
+        <circle cx="${cx + 6.5}" cy="${cy - 1}" r="${r * 0.38}" fill="${eyeShine}"/>
+        <circle cx="${cx - 12}" cy="${cy + 4.5}" r="3.2" fill="${cheek}" opacity="0.75"/>
+        <circle cx="${cx + 12}" cy="${cy + 4.5}" r="3.2" fill="${cheek}" opacity="0.75"/>
+        <path d="M ${cx - 5.5} ${cy + 5.5} Q ${cx} ${cy + 10.5} ${cx + 5.5} ${cy + 5.5}" fill="none" stroke="${eyeDot}" stroke-width="2.6" stroke-linecap="round"/>
+      `;
+
+      let shape = '';
+      if (type === 'P') {
+        shape = `
+          <rect x="22" y="76" width="56" height="14" rx="7" fill="${shade}" stroke="${ink}" stroke-width="4.5"/>
+          <path d="M30 76 C31 56 38 48 50 48 C62 48 69 56 70 76 Z" fill="${body}" stroke="${ink}" stroke-width="4.5" stroke-linejoin="round"/>
+          <circle cx="50" cy="34" r="19" fill="${body}" stroke="${ink}" stroke-width="4.5"/>
+          ${face(50, 33, 3.1)}
+        `;
+      } else if (type === 'R') {
+        shape = `
+          <rect x="20" y="76" width="60" height="14" rx="7" fill="${shade}" stroke="${ink}" stroke-width="4.5"/>
+          <path d="M26 76 L30 34 H70 L74 76 Z" fill="${body}" stroke="${ink}" stroke-width="4.5" stroke-linejoin="round"/>
+          <path d="M22 36 V14 H35 V24 H44 V14 H56 V24 H65 V14 H78 V36 Z" fill="${accent}" stroke="${ink}" stroke-width="4.5" stroke-linejoin="round"/>
+          ${face(50, 54, 3.3)}
+        `;
+      } else if (type === 'B') {
+        shape = `
+          <rect x="20" y="76" width="60" height="14" rx="7" fill="${shade}" stroke="${ink}" stroke-width="4.5"/>
+          <path d="M27 76 C28 52 36 24 50 18 C64 24 72 52 73 76 Z" fill="${body}" stroke="${ink}" stroke-width="4.5" stroke-linejoin="round"/>
+          <circle cx="50" cy="14" r="8" fill="${accent}" stroke="${ink}" stroke-width="4"/>
+          <path d="M36 66 L64 42" stroke="${accent}" stroke-width="5" stroke-linecap="round"/>
+          ${face(50, 46, 3.2)}
+        `;
+      } else if (type === 'N') {
+        shape = `
+          <rect x="20" y="76" width="60" height="14" rx="7" fill="${shade}" stroke="${ink}" stroke-width="4.5"/>
+          <path d="M58 18 C72 20 82 32 82 48 C82 58 76 68 74 76 H60 C62 60 66 42 58 18 Z" fill="${accent}" stroke="${ink}" stroke-width="4.2" stroke-linejoin="round"/>
+          <path d="M30 76 C30 56 38 46 42 42 L26 44 C18 44 16 34 22 28 L38 18 L44 8 L54 18 C66 22 72 34 70 50 L68 76 Z" fill="${body}" stroke="${ink}" stroke-width="4.5" stroke-linejoin="round"/>
+          <circle cx="43" cy="30" r="3.6" fill="${eyeDot}"/>
+          <circle cx="42" cy="29" r="1.3" fill="${eyeShine}"/>
+          <circle cx="38" cy="37" r="3.2" fill="${cheek}" opacity="0.8"/>
+          <path d="M22 36 Q28 40 33 36" fill="none" stroke="${eyeDot}" stroke-width="2.5" stroke-linecap="round"/>
+        `;
+      } else if (type === 'Q') {
+        shape = `
+          <rect x="18" y="76" width="64" height="14" rx="7" fill="${shade}" stroke="${ink}" stroke-width="4.5"/>
+          <path d="M25 76 C26 52 34 40 50 40 C66 40 74 52 75 76 Z" fill="${body}" stroke="${ink}" stroke-width="4.5"/>
+          <path d="M22 44 L18 20 L36 32 L50 14 L64 32 L82 20 L78 44 Z" fill="${accent}" stroke="${ink}" stroke-width="4.2" stroke-linejoin="round"/>
+          <circle cx="50" cy="14" r="5" fill="#FF6B9D" stroke="${ink}" stroke-width="3"/>
+          <circle cx="18" cy="20" r="4.5" fill="#48BFE3" stroke="${ink}" stroke-width="3"/>
+          <circle cx="82" cy="20" r="4.5" fill="#48BFE3" stroke="${ink}" stroke-width="3"/>
+          ${face(50, 56, 3.2)}
+        `;
+      } else if (type === 'K') {
+        shape = `
+          <rect x="18" y="76" width="64" height="14" rx="7" fill="${shade}" stroke="${ink}" stroke-width="4.5"/>
+          <path d="M24 76 C25 50 34 38 50 38 C66 38 75 50 76 76 Z" fill="${body}" stroke="${ink}" stroke-width="4.5"/>
+          <path d="M46 6 H54 V15 H63 V23 H54 V32 H46 V23 H37 V15 H46 Z" fill="${accent}" stroke="${ink}" stroke-width="3.6" stroke-linejoin="round"/>
+          <rect x="28" y="30" width="44" height="12" rx="6" fill="${accent}" stroke="${ink}" stroke-width="4"/>
+          ${face(50, 56, 3.3)}
+        `;
+      }
+
+      return `<svg class="piece-el piece-${color}" viewBox="0 0 100 100" aria-hidden="true">${shape}</svg>`;
+    }
+
+    function starSvg() {
+      return `<svg class="star-el" viewBox="0 0 100 100" aria-hidden="true">
+        <path d="M50 8 L62 35 L92 39 L70 59 L76 89 L50 74 L24 89 L30 59 L8 39 L38 35 Z" fill="#FFD43B" stroke="#C98A00" stroke-width="5" stroke-linejoin="round"/>
+        <circle cx="41" cy="49" r="3.8" fill="#4A3200"/>
+        <circle cx="59" cy="49" r="3.8" fill="#4A3200"/>
+        <path d="M43 58 Q50 64 57 58" fill="none" stroke="#4A3200" stroke-width="3.5" stroke-linecap="round"/>
+      </svg>`;
+    }
+
+    function treeSvg() {
+      return `<svg class="piece-el" viewBox="0 0 100 100" aria-hidden="true">
+        <rect x="42" y="60" width="16" height="28" rx="6" fill="#A06A42" stroke="#4A2E19" stroke-width="4"/>
+        <circle cx="50" cy="44" r="28" fill="#52B788" stroke="#22573E" stroke-width="4.5"/>
+        <circle cx="34" cy="52" r="18" fill="#52B788" stroke="#22573E" stroke-width="4.5"/>
+        <circle cx="66" cy="52" r="18" fill="#52B788" stroke="#22573E" stroke-width="4.5"/>
+        <circle cx="50" cy="44" r="22" fill="#63C798"/>
+      </svg>`;
+    }
+
+    function treatSvg() {
+      // Cute smiling strawberry cupcake / treat for Pawn diagonal captures!
+      return `<svg class="star-el" viewBox="0 0 100 100" aria-hidden="true">
+        <path d="M26 56 L34 86 H66 L74 56 Z" fill="#FF94B8" stroke="#2C264A" stroke-width="4.5" stroke-linejoin="round"/>
+        <path d="M22 54 C20 34 36 22 50 22 C64 22 80 34 78 54 C72 62 60 62 50 58 C40 62 28 62 22 54 Z" fill="#FFF2B2" stroke="#2C264A" stroke-width="4.5"/>
+        <circle cx="50" cy="18" r="10" fill="#FF4D6D" stroke="#2C264A" stroke-width="4"/>
+        <circle cx="42" cy="44" r="3" fill="#2C264A"/>
+        <circle cx="58" cy="44" r="3" fill="#2C264A"/>
+        <path d="M45 50 Q50 54 55 50" fill="none" stroke="#2C264A" stroke-width="3" stroke-linecap="round"/>
+      </svg>`;
+    }
+
+    // =========================================================================
+    // 2. GENTLE SOUNDS & OFFLINE VOICE COACH (Toggleable with 1 tap!)
+    // =========================================================================
+    let audioCtx = null;
+    let soundOn = true;
+
+    function getAudio() {
+      if (!soundOn) return null;
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        audioCtx = new AC();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
+    }
+
+    function playTone(freq, endFreq, dur = 0.1, type = 'sine', vol = 0.1) {
+      const ctx = getAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.01);
+    }
+
+    function sfxStep() { playTone(420, 620, 0.09, 'sine', 0.11); }
+    function sfxHop() {
+      playTone(340, 680, 0.12, 'triangle', 0.11);
+      setTimeout(() => playTone(560, 740, 0.08, 'sine', 0.09), 90);
+    }
+    function sfxBoop() { playTone(260, 190, 0.12, 'sine', 0.08); }
+    function sfxStar() {
+      [587.3, 783.99, 1046.5].forEach((f, i) =>
+        setTimeout(() => playTone(f, f * 1.03, 0.14, 'triangle', 0.1), i * 55)
+      );
+    }
+    function sfxFanfare() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) =>
+        setTimeout(() => playTone(f, f * 1.02, 0.22, 'triangle', 0.11), i * 85)
+      );
+    }
+
+    let lastSpoken = '';
+    function speak(text, force = false) {
+      lastSpoken = text;
+      coachTextEl.textContent = text;
+      if (!soundOn || !('speechSynthesis' in window)) return;
+      if (!force && document.visibilityState === 'hidden') return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.rate = 0.94;
+        u.pitch = 1.12;
+        u.volume = 0.9;
+        window.speechSynthesis.speak(u);
+      } catch (_) {}
+    }
+
+    // =========================================================================
+    // 3. CHESS MOVE ENGINE (Works on both 6x6 Learning Board & 8x8 Full Board!)
+    // =========================================================================
+    function inBounds(r, c, size) {
+      return r >= 0 && r < size && c >= 0 && c < size;
+    }
+
+    function getRawMoves(board, size, r, c, opts = {}) {
+      const cell = board[r][c];
+      if (!cell || cell.kind !== 'piece') return [];
+      const { type, color } = cell;
+      const moves = [];
+      const isObstacle = (rr, cc) => board[rr][cc] && board[rr][cc].kind === 'tree';
+      const isEnemy = (rr, cc) => {
+        const t = board[rr][cc];
+        if (!t) return false;
+        if (t.kind === 'treat') return true;
+        return t.kind === 'piece' && t.color !== color;
+      };
+      const isAlly = (rr, cc) => board[rr][cc] && board[rr][cc].kind === 'piece' && board[rr][cc].color === color;
+      const isStar = (rr, cc) => board[rr][cc] && board[rr][cc].kind === 'star';
+
+      if (type === 'P') {
+        const dir = color === 'w' ? -1 : 1;
+        const startRow = opts.pawnStartRow !== undefined
+          ? opts.pawnStartRow
+          : (color === 'w' ? size - 2 : 1);
+        const r1 = r + dir;
+        if (inBounds(r1, c, size) && (!board[r1][c] || isStar(r1, c))) {
+          moves.push({ r: r1, c, capture: false });
+          const r2 = r + dir * 2;
+          if (r === startRow && inBounds(r2, c, size) && !board[r1][c] && (!board[r2][c] || isStar(r2, c))) {
+            moves.push({ r: r2, c, capture: false });
+          }
+        }
+        // Diagonal captures (for enemy pieces or treats!)
+        [-1, 1].forEach((dc) => {
+          const cc = c + dc;
+          if (inBounds(r1, cc, size) && isEnemy(r1, cc)) {
+            moves.push({ r: r1, c: cc, capture: true });
+          }
+        });
+        return moves;
+      }
+
+      if (type === 'N') {
+        const jumps = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+        jumps.forEach(([dr, dc]) => {
+          const nr = r + dr, nc = c + dc;
+          if (!inBounds(nr, nc, size)) return;
+          if (isObstacle(nr, nc) || isAlly(nr, nc)) return;
+          moves.push({ r: nr, c: nc, capture: isEnemy(nr, nc) });
+        });
+        return moves;
+      }
+
+      if (type === 'K') {
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            if (dr === 0 && dc === 0) continue;
+            const nr = r + dr, nc = c + dc;
+            if (!inBounds(nr, nc, size)) continue;
+            if (isObstacle(nr, nc) || isAlly(nr, nc)) continue;
+            moves.push({ r: nr, c: nc, capture: isEnemy(nr, nc) });
+          }
+        }
+        return moves;
+      }
+
+      const dirs = [];
+      if (type === 'R' || type === 'Q') dirs.push([-1,0],[1,0],[0,-1],[0,1]);
+      if (type === 'B' || type === 'Q') dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
+
+      dirs.forEach(([dr, dc]) => {
+        let nr = r + dr, nc = c + dc;
+        while (inBounds(nr, nc, size)) {
+          if (isObstacle(nr, nc) || isAlly(nr, nc)) break;
+          if (isEnemy(nr, nc)) {
+            moves.push({ r: nr, c: nc, capture: true });
+            break;
+          }
+          moves.push({ r: nr, c: nc, capture: false });
+          // In Star Catcher, allow sliding onto a star (and stop there so you collect it cleanly!)
+          if (isStar(nr, nc)) break;
+          nr += dr;
+          nc += dc;
+        }
+      });
+
+      return moves;
+    }
+
+    function cloneBoard(b) {
+      return b.map((row) => row.map((cell) => (cell ? { ...cell } : null)));
+    }
+
+    function isKingInCheck(board, size, color) {
+      let kr = -1, kc = -1;
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const cell = board[r][c];
+          if (cell && cell.kind === 'piece' && cell.type === 'K' && cell.color === color) {
+            kr = r; kc = c;
+          }
+        }
+      }
+      if (kr === -1) return false;
+      const opp = color === 'w' ? 'b' : 'w';
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const cell = board[r][c];
+          if (cell && cell.kind === 'piece' && cell.color === opp) {
+            const ms = getRawMoves(board, size, r, c);
+            if (ms.some((m) => m.r === kr && m.c === kc)) return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function getLegalPlayMoves(board, size, r, c) {
+      const cell = board[r][c];
+      if (!cell || cell.kind !== 'piece') return [];
+      const raw = getRawMoves(board, size, r, c);
+      return raw.filter((m) => {
+        const next = cloneBoard(board);
+        next[m.r][m.c] = next[r][c];
+        next[r][c] = null;
+        return !isKingInCheck(next, size, cell.color);
+      });
+    }
+
+    // =========================================================================
+    // 4. 30 HAND-CRAFTED STAR CATCHER PUZZLES (5 per Piece on 6x6 Big-Square Board!)
+    // =========================================================================
+    const PUZZLES = {
+      P: [
+        { start: [4, 2], stars: [[3, 2], [2, 2]], treats: [], trees: [], msg: 'Tap the glowing dot ahead to catch the stars!' },
+        { start: [4, 3], stars: [[2, 3], [1, 3], [0, 3]], treats: [], trees: [], msg: 'Baby Pawn can jump 2 steps at the start!' },
+        { start: [4, 2], stars: [], treats: [[3, 3], [2, 2]], trees: [], msg: 'Pawns catch yummy cupcakes diagonally!' },
+        { start: [4, 1], stars: [[2, 2]], treats: [[3, 2], [1, 3]], trees: [[3, 1]], msg: 'A tree is in the way! Catch the cupcake sideways!' },
+        { start: [4, 2], stars: [[2, 3], [0, 2]], treats: [[3, 3], [1, 2]], trees: [[2, 2]], msg: 'Catch treats around the tree to reach the top!' }
+      ],
+      R: [
+        { start: [4, 1], stars: [[4, 4], [1, 4]], treats: [], trees: [], msg: 'Rook zooms straight like a train!' },
+        { start: [5, 0], stars: [[0, 0], [0, 5], [5, 5]], treats: [], trees: [], msg: 'Zoom all around the corners!' },
+        { start: [3, 1], stars: [[1, 1], [1, 5], [4, 5]], treats: [], trees: [[3, 3], [2, 3]], msg: 'Go around the trees with straight zooms!' },
+        { start: [5, 2], stars: [[2, 2], [2, 4], [0, 4], [0, 0]], treats: [], trees: [[1, 2], [4, 4], [3, 1]], msg: 'Castle Rook loves straight lines!' },
+        { start: [3, 3], stars: [[0, 0], [0, 5], [5, 5], [5, 0]], treats: [], trees: [[2, 3], [3, 2]], msg: 'Catch all 4 corner stars!' }
+      ],
+      B: [
+        { start: [4, 1], stars: [[1, 4]], treats: [], trees: [], msg: 'Bishop slides diagonally on dark squares!' },
+        { start: [5, 0], stars: [[2, 3], [0, 1]], treats: [], trees: [], msg: 'Watch! Bishop ALWAYS stays on dark squares!' },
+        { start: [4, 2], stars: [[2, 0], [0, 2], [2, 4]], treats: [], trees: [], msg: 'This Bishop ALWAYS stays on light squares!' },
+        { start: [5, 1], stars: [[4, 0], [1, 3], [3, 5]], treats: [], trees: [[3, 3]], msg: 'Slide diagonally around the tree!' },
+        { start: [5, 2], stars: [[3, 0], [0, 3], [2, 5], [4, 3]], treats: [], trees: [[3, 2], [2, 3]], msg: 'Master Wizard Bishop!' }
+      ],
+      N: [
+        { start: [4, 2], stars: [[2, 3]], treats: [], trees: [], msg: 'Horsey hops in an L shape: 1, 2, turn!' },
+        { start: [4, 1], stars: [[2, 2], [0, 3]], treats: [], trees: [[3, 0], [3, 1], [3, 2], [3, 3]], msg: 'Jump RIGHT OVER the wall of trees!' },
+        { start: [5, 2], stars: [[3, 1], [1, 2], [2, 4]], treats: [], trees: [[4, 2], [2, 2]], msg: 'Hop, hop, hop to every star!' },
+        { start: [3, 3], stars: [[1, 2], [1, 4], [5, 4]], treats: [], trees: [[2, 3], [4, 3], [3, 2], [3, 4]], msg: 'Trapped by trees? Horsey jumps right out!' },
+        { start: [5, 0], stars: [[3, 1], [1, 0], [0, 2], [2, 3]], treats: [], trees: [[4, 0], [4, 1], [2, 1]], msg: 'Super Horsey jumper!' }
+      ],
+      Q: [
+        { start: [4, 1], stars: [[4, 4], [1, 1]], treats: [], trees: [], msg: 'Super Queen goes straight AND diagonal!' },
+        { start: [5, 2], stars: [[2, 2], [0, 4], [4, 4]], treats: [], trees: [], msg: 'Zoom straight, then slide diagonal!' },
+        { start: [3, 0], stars: [[0, 3], [0, 5], [5, 5]], treats: [], trees: [[3, 2], [2, 2]], msg: 'Slide around the trees!' },
+        { start: [5, 5], stars: [[2, 2], [2, 0], [0, 2], [0, 5]], treats: [], trees: [[4, 5], [5, 4]], msg: 'Escape on the diagonal, Super Queen!' },
+        { start: [3, 3], stars: [[0, 0], [0, 3], [1, 5], [5, 5], [5, 1]], treats: [], trees: [[2, 2], [4, 4]], msg: 'Catch all 5 royal stars!' }
+      ],
+      K: [
+        { start: [3, 2], stars: [[2, 2], [2, 3]], treats: [], trees: [], msg: 'King takes 1 gentle step in any direction!' },
+        { start: [4, 1], stars: [[3, 2], [2, 3], [1, 3]], treats: [], trees: [], msg: 'Step, step, step to the stars!' },
+        { start: [4, 2], stars: [[3, 1], [2, 2], [2, 3]], treats: [], trees: [[3, 2]], msg: 'Walk right around the tree!' },
+        { start: [2, 2], stars: [[1, 1], [1, 3], [3, 3], [3, 1]], treats: [], trees: [], msg: 'Step diagonally to visit every star!' },
+        { start: [5, 1], stars: [[4, 2], [3, 3], [2, 2], [1, 3]], treats: [], trees: [[4, 1], [3, 2], [2, 3]], msg: 'Royal adventure!' }
+      ]
+    };
+
+    // =========================================================================
+    // 5. APP STATE & PROGRESS PERSISTENCE
+    // =========================================================================
+    const PROGRESS_KEY = 'little-chess-friends-v1';
+    let solvedPuzzles = {}; // e.g. { "R-0": true }
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(PROGRESS_KEY) || '{}');
+      if (saved && typeof saved === 'object') solvedPuzzles = saved;
+    } catch (_) {}
+
+    function saveProgress() {
+      try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(solvedPuzzles)); } catch (_) {}
+    }
+
+    function countSolved(pieceType) {
+      let n = 0;
+      for (let i = 0; i < PUZZLES[pieceType].length; i++) {
+        if (solvedPuzzles[`${pieceType}-${i}`]) n++;
+      }
+      return n;
+    }
+
+    let mode = 'meet'; // 'meet' | 'stars' | 'sandbox' | 'play'
+    let boardSize = 6;
+    let board = [];
+    let selected = null;
+    let validMoves = [];
+    let lastMove = null;
+    let hintSquare = null;
+
+    // Meet state
+    let meetPiece = 'R';
+    let meetColor = 'w';
+
+    // Star Catcher state
+    let starPiece = 'R';
+    let starLevel = 0;
+
+    // Sandbox state (loves black on black & white on white!)
+    let sandboxBrush = { type: 'P', color: 'w' };
+    let sandboxMode = 'place'; // 'place' | 'move' | 'erase'
+    let sandboxRules = false; // false = free placement/sorting, true = chess moves!
+
+    // Mini-Play state
+    let playPreset = 'mini'; // 'mini' (Pawns+Kings) | 'royal' | 'full'
+    let playOpponent = 'bot'; // 'bot' | 'dad'
+    let playTurn = 'w';
+    let playHistory = [];
+    let botThinking = false;
+    let gameOver = false;
+
+    // DOM refs
+    const stageEl = document.getElementById('stage');
+    const boardWrapEl = document.getElementById('board-wrap');
+    const boardEl = document.getElementById('board');
+    const fxLayerEl = document.getElementById('fx-layer');
+    const sidePanelEl = document.getElementById('side-panel');
+    const coachTextEl = document.getElementById('coach-text');
+    const winModalEl = document.getElementById('win-modal');
+    const winTitleEl = document.getElementById('win-title');
+    const winSubEl = document.getElementById('win-sub');
+    const winBtnNext = document.getElementById('win-btn-next');
+    const winBtnReplay = document.getElementById('win-btn-replay');
+
+    function makeEmptyBoard(size) {
+      return Array.from({ length: size }, () => Array(size).fill(null));
+    }
+
+    // =========================================================================
+    // 6. FX: SPARKLES & KNIGHT L-HOP ARC
+    // =========================================================================
+    function spawnBoardSparkles(r, c, count = 10) {
+      const sqW = fxLayerEl.clientWidth / boardSize;
+      const sqH = fxLayerEl.clientHeight / boardSize;
+      const cx = (c + 0.5) * sqW;
+      const cy = (r + 0.5) * sqH;
+      const colors = ['#FFD43B', '#FF6B9D', '#4CC38A', '#48BFE3', '#7B61FF', '#FFFFFF'];
+
+      for (let i = 0; i < count; i++) {
+        const dot = document.createElement('div');
+        dot.className = 'sparkle-p';
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const dist = 26 + Math.random() * 34;
+        dot.style.left = `${cx - 7}px`;
+        dot.style.top = `${cy - 7}px`;
+        dot.style.background = colors[i % colors.length];
+        dot.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
+        dot.style.setProperty('--dy', `${Math.sin(angle) * dist}px`);
+        fxLayerEl.appendChild(dot);
+        setTimeout(() => dot.remove(), 680);
+      }
+    }
+
+    function showKnightHopTrail(r0, c0, r1, c1) {
+      const sqW = fxLayerEl.clientWidth / boardSize;
+      const sqH = fxLayerEl.clientHeight / boardSize;
+      const x0 = (c0 + 0.5) * sqW, y0 = (r0 + 0.5) * sqH;
+      const x1 = (c1 + 0.5) * sqW, y1 = (r1 + 0.5) * sqH;
+      // Show the L-corner (2 squares along longer axis, then 1 turn!)
+      const dr = Math.abs(r1 - r0), dc = Math.abs(c1 - c0);
+      const xm = dr > dc ? x0 : x1;
+      const ym = dr > dc ? y1 : y0;
+
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('width', '100%');
+      svg.setAttribute('height', '100%');
+      svg.style.position = 'absolute';
+      svg.style.inset = '0';
+      svg.innerHTML = `<polyline points="${x0},${y0} ${xm},${ym} ${x1},${y1}" fill="none" stroke="#FFD43B" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 10"/>`;
+      fxLayerEl.appendChild(svg);
+      setTimeout(() => svg.remove(), 650);
+    }
+
+    // =========================================================================
+    // 7. MODE INITIALIZERS
+    // =========================================================================
+    function startMeet(pieceType = meetPiece) {
+      mode = 'meet';
+      meetPiece = pieceType;
+      boardSize = 6;
+      board = makeEmptyBoard(6);
+      lastMove = null;
+      hintSquare = null;
+
+      const sr = pieceType === 'P' ? 4 : 3;
+      const sc = pieceType === 'P' ? 2 : 2;
+      board[sr][sc] = { kind: 'piece', type: pieceType, color: meetColor };
+
+      // Put 2 cute friendly trees on the board for Knight/Rook/Bishop so she can see jumping vs stopping!
+      if (pieceType === 'N') {
+        board[2][2] = { kind: 'tree' };
+        board[3][3] = { kind: 'tree' };
+      } else if (pieceType === 'P') {
+        board[3][1] = { kind: 'treat' };
+        board[3][3] = { kind: 'treat' };
+      }
+
+      selected = { r: sr, c: sc };
+      validMoves = getRawMoves(board, 6, sr, sc, { pawnStartRow: 4 });
+      speak(PIECE_INFO[pieceType].tip);
+      renderAll();
+    }
+
+    function startStarPuzzle(pieceType = starPiece, lvl = starLevel) {
+      mode = 'stars';
+      starPiece = pieceType;
+      starLevel = Math.max(0, Math.min(PUZZLES[pieceType].length - 1, lvl));
+      boardSize = 6;
+      board = makeEmptyBoard(6);
+      lastMove = null;
+      hintSquare = null;
+
+      const puz = PUZZLES[pieceType][starLevel];
+      puz.trees.forEach(([tr, tc]) => { board[tr][tc] = { kind: 'tree' }; });
+      puz.stars.forEach(([sr, sc]) => { board[sr][sc] = { kind: 'star' }; });
+      puz.treats.forEach(([er, ec]) => { board[er][ec] = { kind: 'treat' }; });
+
+      const [r0, c0] = puz.start;
+      board[r0][c0] = { kind: 'piece', type: pieceType, color: 'w' };
+      selected = { r: r0, c: c0 };
+      validMoves = getRawMoves(board, 6, r0, c0, { pawnStartRow: 4 });
+
+      speak(puz.msg);
+      renderAll();
+    }
+
+    function startSandbox(preset = null) {
+      mode = 'sandbox';
+      boardSize = 8;
+      if (board.length !== 8 || preset === 'clear') {
+        board = makeEmptyBoard(8);
+      }
+      if (preset === 'starter') {
+        board = makeEmptyBoard(8);
+        const back = ['R','N','B','Q','K','B','N','R'];
+        for (let c = 0; c < 8; c++) {
+          board[0][c] = { kind: 'piece', type: back[c], color: 'b' };
+          board[1][c] = { kind: 'piece', type: 'P', color: 'b' };
+          board[6][c] = { kind: 'piece', type: 'P', color: 'w' };
+          board[7][c] = { kind: 'piece', type: back[c], color: 'w' };
+        }
+      }
+      selected = null;
+      validMoves = [];
+      lastMove = null;
+      hintSquare = null;
+      speak('Free play! Put white or black pieces on any square you like!');
+      renderAll();
+    }
+
+    function startPlay(preset = playPreset) {
+      mode = 'play';
+      playPreset = preset;
+      boardSize = 8;
+      board = makeEmptyBoard(8);
+      playTurn = 'w';
+      playHistory = [];
+      selected = null;
+      validMoves = [];
+      lastMove = null;
+      hintSquare = null;
+      botThinking = false;
+      gameOver = false;
+
+      if (preset === 'mini') {
+        // Super gentle starter chess: King + 4 Pawns each!
+        board[0][4] = { kind: 'piece', type: 'K', color: 'b' };
+        board[7][4] = { kind: 'piece', type: 'K', color: 'w' };
+        [2, 3, 4, 5].forEach((c) => {
+          board[1][c] = { kind: 'piece', type: 'P', color: 'b' };
+          board[6][c] = { kind: 'piece', type: 'P', color: 'w' };
+        });
+      } else if (preset === 'royal') {
+        // King + Queen + 2 Rooks + 4 Pawns each!
+        board[0][0] = { kind: 'piece', type: 'R', color: 'b' };
+        board[0][3] = { kind: 'piece', type: 'Q', color: 'b' };
+        board[0][4] = { kind: 'piece', type: 'K', color: 'b' };
+        board[0][7] = { kind: 'piece', type: 'R', color: 'b' };
+        board[7][0] = { kind: 'piece', type: 'R', color: 'w' };
+        board[7][3] = { kind: 'piece', type: 'Q', color: 'w' };
+        board[7][4] = { kind: 'piece', type: 'K', color: 'w' };
+        board[7][7] = { kind: 'piece', type: 'R', color: 'w' };
+        [2, 3, 4, 5].forEach((c) => {
+          board[1][c] = { kind: 'piece', type: 'P', color: 'b' };
+          board[6][c] = { kind: 'piece', type: 'P', color: 'w' };
+        });
+      } else {
+        const back = ['R','N','B','Q','K','B','N','R'];
+        for (let c = 0; c < 8; c++) {
+          board[0][c] = { kind: 'piece', type: back[c], color: 'b' };
+          board[1][c] = { kind: 'piece', type: 'P', color: 'b' };
+          board[6][c] = { kind: 'piece', type: 'P', color: 'w' };
+          board[7][c] = { kind: 'piece', type: back[c], color: 'w' };
+        }
+      }
+
+      speak('White goes first! Tap any white piece to see where it can go!');
+      renderAll();
+    }
+
+    // =========================================================================
+    // 8. BOARD INTERACTION LOGIC
+    // =========================================================================
+    function findRemainingTargets() {
+      let count = 0;
+      for (let r = 0; r < boardSize; r++) {
+        for (let c = 0; c < boardSize; c++) {
+          const cell = board[r][c];
+          if (cell && (cell.kind === 'star' || cell.kind === 'treat')) count++;
+        }
+      }
+      return count;
+    }
+
+    // BFS hint solver for Star Catcher so the Hint button ALWAYS finds the shortest next move!
+    function computeStarHint() {
+      if (!selected) return null;
+      const startCell = board[selected.r][selected.c];
+      if (!startCell || startCell.kind !== 'piece') return null;
+      const targets = [];
+      for (let r = 0; r < 6; r++) {
+        for (let c = 0; c < 6; c++) {
+          if (board[r][c] && (board[r][c].kind === 'star' || board[r][c].kind === 'treat')) {
+            targets.push(`${r},${c}`);
+          }
+        }
+      }
+      if (targets.length === 0) return null;
+
+      // Immediate capture / star first!
+      const direct = validMoves.find((m) => targets.includes(`${m.r},${m.c}`));
+      if (direct) return direct;
+
+      // Shortest BFS path to nearest target
+      const visited = new Set([`${selected.r},${selected.c}`]);
+      const q = [{ r: selected.r, c: selected.c, firstMove: null }];
+      while (q.length > 0) {
+        const cur = q.shift();
+        const tmpBoard = cloneBoard(board);
+        tmpBoard[selected.r][selected.c] = null;
+        tmpBoard[cur.r][cur.c] = startCell;
+        const ms = getRawMoves(tmpBoard, 6, cur.r, cur.c, { pawnStartRow: 4 });
+        for (const m of ms) {
+          const key = `${m.r},${m.c}`;
+          const first = cur.firstMove || m;
+          if (targets.includes(key)) return first;
+          if (!visited.has(key)) {
+            visited.add(key);
+            q.push({ r: m.r, c: m.c, firstMove: first });
+          }
+        }
+      }
+      return validMoves[0] || null;
+    }
+
+    function handleSquareTap(r, c) {
+      if (mode === 'meet') {
+        const mv = validMoves.find((m) => m.r === r && m.c === c);
+        if (mv && selected) {
+          const moving = board[selected.r][selected.c];
+          const wasTarget = board[r][c] && board[r][c].kind === 'treat';
+          if (moving.type === 'N') {
+            showKnightHopTrail(selected.r, selected.c, r, c);
+            sfxHop();
+          } else {
+            sfxStep();
+          }
+          lastMove = { r0: selected.r, c0: selected.c, r1: r, c1: c };
+          board[r][c] = moving;
+          board[selected.r][selected.c] = null;
+          selected = { r, c };
+
+          // Fun Pawn promotion when reaching the top row!
+          if (moving.type === 'P' && r === 0) {
+            moving.type = 'Q';
+            sfxFanfare();
+            spawnBoardSparkles(r, c, 14);
+            speak('Wow! Baby Pawn reached the top and turned into Super Queen!');
+          } else if (wasTarget) {
+            sfxStar();
+            spawnBoardSparkles(r, c, 10);
+            speak('Yum! Baby Pawn caught the cupcake diagonally!');
+          } else if (moving.type === 'B') {
+            const sqName = (r + c) % 2 === 0 ? 'light' : 'dark';
+            coachTextEl.textContent = `Wizard Bishop stayed on a ${sqName} square!`;
+          }
+
+          validMoves = getRawMoves(board, 6, r, c, { pawnStartRow: 4 });
+          renderBoard();
+        } else {
+          // Gentle wiggle on invalid tap
+          sfxBoop();
+          wiggleSelected();
+        }
+        return;
+      }
+
+      if (mode === 'stars') {
+        const mv = validMoves.find((m) => m.r === r && m.c === c);
+        if (mv && selected) {
+          const moving = board[selected.r][selected.c];
+          const caught = board[r][c] && (board[r][c].kind === 'star' || board[r][c].kind === 'treat');
+          hintSquare = null;
+
+          if (moving.type === 'N') {
+            showKnightHopTrail(selected.r, selected.c, r, c);
+            sfxHop();
+          } else {
+            sfxStep();
+          }
+
+          lastMove = { r0: selected.r, c0: selected.c, r1: r, c1: c };
+          board[r][c] = moving;
+          board[selected.r][selected.c] = null;
+          selected = { r, c };
+
+          if (moving.type === 'P' && r === 0) {
+            moving.type = 'Q';
+            spawnBoardSparkles(r, c, 14);
+          }
+
+          if (caught) {
+            sfxStar();
+            spawnBoardSparkles(r, c, 12);
+          }
+
+          validMoves = getRawMoves(board, 6, r, c, { pawnStartRow: 4 });
+          renderBoard();
+
+          if (findRemainingTargets() === 0) {
+            solvedPuzzles[`${starPiece}-${starLevel}`] = true;
+            saveProgress();
+            renderSidePanel();
+            setTimeout(() => {
+              sfxFanfare();
+              const hasNext = starLevel < PUZZLES[starPiece].length - 1;
+              winTitleEl.textContent = 'Yay! Super Star!';
+              winSubEl.textContent = hasNext
+                ? `${PIECE_INFO[starPiece].kidName} finished Level ${starLevel + 1}!`
+                : `You mastered ${PIECE_INFO[starPiece].kidName}!`;
+              winBtnNext.textContent = hasNext ? 'Next!' : 'New Piece!';
+              winModalEl.classList.add('open');
+              speak('Yay! You caught all the stars!');
+            }, 260);
+          } else if (validMoves.length === 0) {
+            speak('Oops, no more steps! Tap Retry to try again!');
+            const retryBtn = sidePanelEl.querySelector('#star-retry');
+            if (retryBtn) retryBtn.classList.add('gold');
+          }
+        } else {
+          sfxBoop();
+          wiggleSelected();
+        }
+        return;
+      }
+
+      if (mode === 'sandbox') {
+        const cell = board[r][c];
+        if (sandboxMode === 'erase') {
+          if (cell) {
+            board[r][c] = null;
+            sfxBoop();
+            renderBoard();
+          }
+          return;
+        }
+
+        if (sandboxMode === 'place') {
+          // Tap same piece again to remove, or place selected colour/piece!
+          board[r][c] = { kind: 'piece', type: sandboxBrush.type, color: sandboxBrush.color };
+          const isLightSq = (r + c) % 2 === 0;
+          const colorMatch = (sandboxBrush.color === 'w' && isLightSq) || (sandboxBrush.color === 'b' && !isLightSq);
+          if (colorMatch) {
+            sfxStar();
+            spawnBoardSparkles(r, c, 8);
+            coachTextEl.textContent = sandboxBrush.color === 'w'
+              ? 'Nice! White piece on a light square!'
+              : 'Nice! Black piece on a dark square!';
+          } else {
+            sfxStep();
+          }
+          renderBoard();
+          return;
+        }
+
+        // Sandbox 'move' mode
+        if (selected) {
+          const isAllowed = !sandboxRules || validMoves.some((m) => m.r === r && m.c === c);
+          if (selected.r === r && selected.c === c) {
+            selected = null; validMoves = [];
+            renderBoard();
+            return;
+          }
+          if (isAllowed) {
+            const moving = board[selected.r][selected.c];
+            if (moving.type === 'N') showKnightHopTrail(selected.r, selected.c, r, c);
+            board[r][c] = moving;
+            board[selected.r][selected.c] = null;
+            selected = null; validMoves = [];
+            sfxStep();
+            spawnBoardSparkles(r, c, 6);
+            renderBoard();
+            return;
+          }
+        }
+        if (cell && cell.kind === 'piece') {
+          selected = { r, c };
+          validMoves = sandboxRules ? getRawMoves(board, 8, r, c) : [];
+          sfxStep();
+          renderBoard();
+        } else {
+          sfxBoop();
+        }
+        return;
+      }
+
+      if (mode === 'play') {
+        if (botThinking || gameOver) return;
+        const cell = board[r][c];
+
+        if (selected) {
+          const mv = validMoves.find((m) => m.r === r && m.c === c);
+          if (mv) {
+            executePlayMove(selected.r, selected.c, r, c);
+            return;
+          }
+        }
+
+        if (cell && cell.kind === 'piece' && cell.color === playTurn) {
+          selected = { r, c };
+          validMoves = getLegalPlayMoves(board, 8, r, c);
+          sfxStep();
+          if (validMoves.length === 0) {
+            coachTextEl.textContent = `That ${PIECE_INFO[cell.type].name} is blocked — try another piece!`;
+          } else {
+            coachTextEl.textContent = PIECE_INFO[cell.type].shortTip;
+          }
+          renderBoard();
+        } else if (selected) {
+          sfxBoop();
+          wiggleSelected();
+        }
+      }
+    }
+
+    function executePlayMove(r0, c0, r1, c1) {
+      playHistory.push({
+        board: cloneBoard(board),
+        turn: playTurn,
+        lastMove: lastMove ? { ...lastMove } : null
+      });
+      if (playHistory.length > 30) playHistory.shift();
+
+      const moving = board[r0][c0];
+      const captured = board[r1][c1];
+
+      if (moving.type === 'N') {
+        showKnightHopTrail(r0, c0, r1, c1);
+        sfxHop();
+      } else if (captured) {
+        sfxStar();
+        spawnBoardSparkles(r1, c1, 12);
+      } else {
+        sfxStep();
+      }
+
+      board[r1][c1] = moving;
+      board[r0][c0] = null;
+      lastMove = { r0, c0, r1, c1 };
+      selected = null;
+      validMoves = [];
+
+      // Auto-promote Pawn to Super Queen!
+      if (moving.type === 'P' && (r1 === 0 || r1 === 7)) {
+        moving.type = 'Q';
+        sfxFanfare();
+        spawnBoardSparkles(r1, c1, 14);
+        speak('Super Queen power!');
+      }
+
+      playTurn = playTurn === 'w' ? 'b' : 'w';
+      renderAll();
+
+      // Check if next player has any legal moves
+      const nextMoves = getAllPlayerMoves(playTurn);
+      if (nextMoves.length === 0) {
+        gameOver = true;
+        const winner = playTurn === 'w' ? 'Black' : 'White';
+        const inCheck = isKingInCheck(board, 8, playTurn);
+        setTimeout(() => {
+          sfxFanfare();
+          winTitleEl.textContent = inCheck ? `${winner} Wins!` : 'Friendly Tie!';
+          winSubEl.textContent = inCheck ? 'Great chess playing!' : 'No more moves left — well played!';
+          winBtnNext.textContent = 'Play Again!';
+          winModalEl.classList.add('open');
+          speak(inCheck ? `Hooray! ${winner} wins!` : 'Good game! It is a friendly tie!');
+        }, 300);
+        return;
+      }
+
+      if (isKingInCheck(board, 8, playTurn)) {
+        coachTextEl.textContent = `${playTurn === 'w' ? 'White' : 'Black'} King needs help!`;
+      } else {
+        coachTextEl.textContent = playTurn === 'w'
+          ? 'White\'s turn! Tap a white piece.'
+          : (playOpponent === 'bot' ? 'Sleepy Robot is thinking...' : 'Black\'s turn! Tap a black piece.');
+      }
+
+      // Friendly sleepy robot move
+      if (playOpponent === 'bot' && playTurn === 'b' && !gameOver) {
+        botThinking = true;
+        setTimeout(() => {
+          botThinking = false;
+          if (mode !== 'play' || playTurn !== 'b' || gameOver) return;
+          const all = getAllPlayerMoves('b');
+          if (all.length === 0) return;
+          // Gentle kid-friendly bot: mostly picks safe fun moves so a 4-year-old can win!
+          const captures = all.filter((m) => m.capture);
+          const pick = (captures.length > 0 && Math.random() < 0.35)
+            ? captures[Math.floor(Math.random() * captures.length)]
+            : all[Math.floor(Math.random() * all.length)];
+          executePlayMove(pick.r0, pick.c0, pick.r1, pick.c1);
+        }, 580);
+      }
+    }
+
+    function getAllPlayerMoves(color) {
+      const all = [];
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const cell = board[r][c];
+          if (cell && cell.kind === 'piece' && cell.color === color) {
+            const ms = getLegalPlayMoves(board, 8, r, c);
+            ms.forEach((m) => all.push({ r0: r, c0: c, r1: m.r, c1: m.c, capture: m.capture }));
+          }
+        }
+      }
+      return all;
+    }
+
+    function wiggleSelected() {
+      if (!selected) return;
+      const sqEl = boardEl.querySelector(`[data-r="${selected.r}"][data-c="${selected.c}"] .piece-el`);
+      if (sqEl) {
+        sqEl.classList.remove('wiggle');
+        void sqEl.offsetWidth;
+        sqEl.classList.add('wiggle');
+      }
+    }
+
+    // =========================================================================
+    // 9. RENDERING (Board + Contextual Side Panel + Responsive Square Sizing)
+    // =========================================================================
+    function fitBoard() {
+      const stageRect = stageEl.getBoundingClientRect();
+      const bannerH = document.getElementById('coach-banner').offsetHeight + 10;
+      const availW = Math.max(180, stageRect.width - 8);
+      const availH = Math.max(180, stageRect.height - bannerH - 6);
+      const side = Math.floor(Math.min(availW, availH));
+      boardWrapEl.style.width = `${side}px`;
+      boardWrapEl.style.height = `${side}px`;
+    }
+
+    function renderBoard() {
+      boardEl.style.gridTemplateColumns = `repeat(${boardSize}, 1fr)`;
+      boardEl.style.gridTemplateRows = `repeat(${boardSize}, 1fr)`;
+      boardEl.innerHTML = '';
+
+      const moveMap = new Map();
+      validMoves.forEach((m) => moveMap.set(`${m.r},${m.c}`, m));
+
+      const wDanger = mode === 'play' && isKingInCheck(board, 8, 'w');
+      const bDanger = mode === 'play' && isKingInCheck(board, 8, 'b');
+
+      for (let r = 0; r < boardSize; r++) {
+        for (let c = 0; c < boardSize; c++) {
+          const sq = document.createElement('div');
+          const isLight = (r + c) % 2 === 0;
+          sq.className = 'sq ' + (isLight ? 'light' : 'dark');
+          sq.dataset.r = r;
+          sq.dataset.c = c;
+
+          if (selected && selected.r === r && selected.c === c) sq.classList.add('selected');
+          if (lastMove && lastMove.r0 === r && lastMove.c0 === c) sq.classList.add('last-from');
+          if (lastMove && lastMove.r1 === r && lastMove.c1 === c) sq.classList.add('last-to');
+          if (hintSquare && hintSquare.r === r && hintSquare.c === c) sq.classList.add('hint-sq');
+
+          const cell = board[r][c];
+          const mv = moveMap.get(`${r},${c}`);
+
+          if (cell && cell.kind === 'piece') {
+            if (cell.type === 'K' && ((cell.color === 'w' && wDanger) || (cell.color === 'b' && bDanger))) {
+              sq.classList.add('king-danger');
+            }
+            sq.innerHTML += pieceSvg(cell.type, cell.color);
+            if (lastMove && lastMove.r1 === r && lastMove.c1 === c) {
+              const pe = sq.querySelector('.piece-el');
+              if (pe) pe.classList.add('pop-in');
+            }
+          } else if (cell && cell.kind === 'star') {
+            if (mv) sq.innerHTML += '<div class="star-target-ring"></div>';
+            sq.innerHTML += starSvg();
+          } else if (cell && cell.kind === 'treat') {
+            sq.innerHTML += treatSvg();
+          } else if (cell && cell.kind === 'tree') {
+            sq.innerHTML += treeSvg();
+          }
+
+          if (mv) {
+            if (mv.capture || (cell && cell.kind === 'treat')) {
+              sq.innerHTML += '<div class="capture-ring"></div>';
+            } else if (!cell) {
+              sq.innerHTML += '<div class="move-dot"></div>';
+            }
+          }
+
+          sq.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            handleSquareTap(r, c);
+          });
+
+          boardEl.appendChild(sq);
+        }
+      }
+    }
+
+    function renderSidePanel() {
+      sidePanelEl.innerHTML = '';
+
+      if (mode === 'meet') {
+        sidePanelEl.innerHTML = `
+          <h3 class="side-title">Pick a Friend!</h3>
+          <div class="piece-grid" id="meet-grid"></div>
+          <div class="info-box">${PIECE_INFO[meetPiece].shortTip}</div>
+          <div class="side-actions">
+            <button id="meet-flip-col" class="kid-btn small-util">${meetColor === 'w' ? 'White' : 'Black'}</button>
+            <button id="meet-reset" class="kid-btn small-util gold">Reset</button>
+          </div>
+        `;
+        const grid = sidePanelEl.querySelector('#meet-grid');
+        PIECE_ORDER.forEach((pt) => {
+          const card = document.createElement('button');
+          card.className = 'piece-card' + (pt === meetPiece ? ' active' : '');
+          card.innerHTML = `${pieceSvg(pt, meetColor)}<span class="piece-card-name">${PIECE_INFO[pt].name}</span>`;
+          card.addEventListener('click', () => {
+            sfxStep();
+            startMeet(pt);
+          });
+          grid.appendChild(card);
+        });
+        sidePanelEl.querySelector('#meet-flip-col').addEventListener('click', () => {
+          meetColor = meetColor === 'w' ? 'b' : 'w';
+          sfxStep();
+          startMeet(meetPiece);
+        });
+        sidePanelEl.querySelector('#meet-reset').addEventListener('click', () => {
+          sfxStep();
+          startMeet(meetPiece);
+        });
+        return;
+      }
+
+      if (mode === 'stars') {
+        sidePanelEl.innerHTML = `
+          <h3 class="side-title">Star Catcher</h3>
+          <div class="piece-grid" id="star-grid"></div>
+          <div class="level-pills" id="lvl-pills"></div>
+          <div class="side-actions">
+            <button id="star-hint" class="kid-btn small-util gold">Hint!</button>
+            <button id="star-retry" class="kid-btn small-util">Retry</button>
+          </div>
+        `;
+        const grid = sidePanelEl.querySelector('#star-grid');
+        PIECE_ORDER.forEach((pt) => {
+          const done = countSolved(pt);
+          const starsTxt = '★'.repeat(done) + '☆'.repeat(5 - done);
+          const card = document.createElement('button');
+          card.className = 'piece-card' + (pt === starPiece ? ' active' : '');
+          card.innerHTML = `${pieceSvg(pt, 'w')}<span class="piece-card-name">${PIECE_INFO[pt].name}</span><span class="piece-stars">${starsTxt}</span>`;
+          card.addEventListener('click', () => {
+            sfxStep();
+            startStarPuzzle(pt, 0);
+          });
+          grid.appendChild(card);
+        });
+
+        const pills = sidePanelEl.querySelector('#lvl-pills');
+        PUZZLES[starPiece].forEach((_, idx) => {
+          const b = document.createElement('button');
+          b.className = 'lvl-btn' + (idx === starLevel ? ' active' : '') + (solvedPuzzles[`${starPiece}-${idx}`] ? ' done' : '');
+          b.textContent = idx + 1;
+          b.addEventListener('click', () => {
+            sfxStep();
+            startStarPuzzle(starPiece, idx);
+          });
+          pills.appendChild(b);
+        });
+
+        sidePanelEl.querySelector('#star-hint').addEventListener('click', () => {
+          hintSquare = computeStarHint();
+          sfxStar();
+          speak('Try the sparkling square!');
+          renderBoard();
+        });
+        sidePanelEl.querySelector('#star-retry').addEventListener('click', () => {
+          sfxBoop();
+          startStarPuzzle(starPiece, starLevel);
+        });
+        return;
+      }
+
+      if (mode === 'sandbox') {
+        sidePanelEl.innerHTML = `
+          <h3 class="side-title">Free Play!</h3>
+          <div class="sandbox-color-tabs">
+            <button id="sb-white" class="kid-btn small-util ${sandboxBrush.color === 'w' && sandboxMode === 'place' ? 'gold' : ''}">White</button>
+            <button id="sb-black" class="kid-btn small-util ${sandboxBrush.color === 'b' && sandboxMode === 'place' ? 'active' : ''}">Black</button>
+          </div>
+          <div class="piece-grid" id="sb-grid"></div>
+          <div class="side-actions">
+            <button id="sb-move" class="kid-btn small-util ${sandboxMode === 'move' ? 'green' : ''}">Move</button>
+            <button id="sb-erase" class="kid-btn small-util ${sandboxMode === 'erase' ? 'pink' : ''}">Remove</button>
+            <button id="sb-setup" class="kid-btn small-util">Chess Set</button>
+            <button id="sb-clear" class="kid-btn small-util">Clear</button>
+          </div>
+        `;
+        const grid = sidePanelEl.querySelector('#sb-grid');
+        PIECE_ORDER.forEach((pt) => {
+          const card = document.createElement('button');
+          card.className = 'piece-card' + (sandboxMode === 'place' && sandboxBrush.type === pt ? ' active' : '');
+          card.innerHTML = `${pieceSvg(pt, sandboxBrush.color)}<span class="piece-card-name">${PIECE_INFO[pt].name}</span>`;
+          card.addEventListener('click', () => {
+            sandboxMode = 'place';
+            sandboxBrush.type = pt;
+            selected = null; validMoves = [];
+            sfxStep();
+            renderAll();
+          });
+          grid.appendChild(card);
+        });
+
+        sidePanelEl.querySelector('#sb-white').addEventListener('click', () => {
+          sandboxMode = 'place'; sandboxBrush.color = 'w'; selected = null; validMoves = [];
+          sfxStep(); renderAll();
+        });
+        sidePanelEl.querySelector('#sb-black').addEventListener('click', () => {
+          sandboxMode = 'place'; sandboxBrush.color = 'b'; selected = null; validMoves = [];
+          sfxStep(); renderAll();
+        });
+        sidePanelEl.querySelector('#sb-move').addEventListener('click', () => {
+          sandboxMode = 'move'; selected = null; validMoves = [];
+          coachTextEl.textContent = 'Tap a piece, then tap where to move it!';
+          sfxStep(); renderAll();
+        });
+        sidePanelEl.querySelector('#sb-erase').addEventListener('click', () => {
+          sandboxMode = 'erase'; selected = null; validMoves = [];
+          coachTextEl.textContent = 'Tap any piece on the board to take it off!';
+          sfxStep(); renderAll();
+        });
+        sidePanelEl.querySelector('#sb-setup').addEventListener('click', () => {
+          sfxStar(); startSandbox('starter');
+        });
+        sidePanelEl.querySelector('#sb-clear').addEventListener('click', () => {
+          sfxBoop(); startSandbox('clear');
+        });
+        return;
+      }
+
+      if (mode === 'play') {
+        sidePanelEl.innerHTML = `
+          <h3 class="side-title">Play Chess!</h3>
+          <div class="turn-pill ${playTurn === 'b' ? 'black-turn' : ''}">
+            ${playTurn === 'w' ? 'White\'s Turn' : (playOpponent === 'bot' ? 'Robot\'s Turn' : 'Black\'s Turn')}
+          </div>
+          <div class="info-box">Who plays Black?</div>
+          <div class="sandbox-color-tabs">
+            <button id="pl-bot" class="kid-btn small-util ${playOpponent === 'bot' ? 'active' : ''}">Robot</button>
+            <button id="pl-dad" class="kid-btn small-util ${playOpponent === 'dad' ? 'active' : ''}">2 Players</button>
+          </div>
+          <div class="info-box">Board Size</div>
+          <button id="pl-mini" class="kid-btn small-util ${playPreset === 'mini' ? 'green' : ''}">Easy (Pawns + King)</button>
+          <button id="pl-royal" class="kid-btn small-util ${playPreset === 'royal' ? 'green' : ''}">Medium (+ Queen & Rooks)</button>
+          <button id="pl-full" class="kid-btn small-util ${playPreset === 'full' ? 'green' : ''}">Full Chess Board</button>
+          <div class="side-actions">
+            <button id="pl-undo" class="kid-btn small-util gold">Undo</button>
+            <button id="pl-new" class="kid-btn small-util">Restart</button>
+          </div>
+        `;
+        sidePanelEl.querySelector('#pl-bot').addEventListener('click', () => {
+          playOpponent = 'bot'; sfxStep(); startPlay(playPreset);
+        });
+        sidePanelEl.querySelector('#pl-dad').addEventListener('click', () => {
+          playOpponent = 'dad'; sfxStep(); startPlay(playPreset);
+        });
+        sidePanelEl.querySelector('#pl-mini').addEventListener('click', () => { sfxStep(); startPlay('mini'); });
+        sidePanelEl.querySelector('#pl-royal').addEventListener('click', () => { sfxStep(); startPlay('royal'); });
+        sidePanelEl.querySelector('#pl-full').addEventListener('click', () => { sfxStep(); startPlay('full'); });
+        sidePanelEl.querySelector('#pl-new').addEventListener('click', () => { sfxBoop(); startPlay(playPreset); });
+        sidePanelEl.querySelector('#pl-undo').addEventListener('click', () => {
+          if (playHistory.length === 0 || botThinking) return;
+          // In bot mode, pop back to White's turn cleanly
+          let prev = playHistory.pop();
+          if (playOpponent === 'bot' && prev.turn === 'b' && playHistory.length > 0) {
+            prev = playHistory.pop();
+          }
+          board = prev.board;
+          playTurn = prev.turn;
+          lastMove = prev.lastMove;
+          selected = null;
+          validMoves = [];
+          gameOver = false;
+          sfxBoop();
+          renderAll();
+        });
+      }
+    }
+
+    function renderAll() {
+      document.querySelectorAll('[data-mode]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.mode === mode);
+      });
+      renderSidePanel();
+      fitBoard();
+      renderBoard();
+    }
+
+    // =========================================================================
+    // 10. GLOBAL BUTTONS & BOTTOM BUMPER GUARD
+    // =========================================================================
+    document.querySelectorAll('[data-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        winModalEl.classList.remove('open');
+        sfxStep();
+        const m = btn.dataset.mode;
+        if (m === 'meet') startMeet(meetPiece);
+        else if (m === 'stars') startStarPuzzle(starPiece, starLevel);
+        else if (m === 'sandbox') startSandbox();
+        else if (m === 'play') startPlay(playPreset);
+      });
+    });
+
+    document.getElementById('coach-banner').addEventListener('click', () => {
+      if (lastSpoken) speak(lastSpoken, true);
+    });
+
+    document.getElementById('btn-sound').addEventListener('click', () => {
+      soundOn = !soundOn;
+      document.getElementById('ico-snd-on').style.display = soundOn ? '' : 'none';
+      document.getElementById('ico-snd-off').style.display = soundOn ? 'none' : '';
+      if (!soundOn && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+      if (soundOn) sfxStep();
+    });
+
+    document.getElementById('btn-theme').addEventListener('click', () => {
+      document.body.classList.toggle('theme-meadow');
+      sfxStep();
+    });
+
+    document.getElementById('btn-fullscreen').addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        const el = document.documentElement;
+        if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+        else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+      } else {
+        if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      }
+      sfxStep();
+    });
+
+    winBtnReplay.addEventListener('click', () => {
+      winModalEl.classList.remove('open');
+      if (mode === 'stars') startStarPuzzle(starPiece, starLevel);
+      else if (mode === 'play') startPlay(playPreset);
+    });
+
+    winBtnNext.addEventListener('click', () => {
+      winModalEl.classList.remove('open');
+      if (mode === 'stars') {
+        if (starLevel < PUZZLES[starPiece].length - 1) {
+          startStarPuzzle(starPiece, starLevel + 1);
+        } else {
+          const nextIdx = (PIECE_ORDER.indexOf(starPiece) + 1) % PIECE_ORDER.length;
+          startStarPuzzle(PIECE_ORDER[nextIdx], 0);
+        }
+      } else if (mode === 'play') {
+        startPlay(playPreset);
+      }
+    });
+
+    // Absorb stray touches in bottom dead-space bumper
+    const guardEl = document.getElementById('bottom-guard');
+    ['pointerdown', 'pointermove', 'touchstart', 'touchmove'].forEach((evt) => {
+      guardEl.addEventListener(evt, (e) => e.preventDefault(), { passive: false });
+    });
+
+    window.addEventListener('resize', fitBoard);
+    window.addEventListener('orientationchange', () => setTimeout(fitBoard, 120));
+
+    // Register Service Worker for offline PWA support
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    // Boot cleanly!
+    startMeet('R');
+    setTimeout(() => document.getElementById('loading-screen').classList.add('hidden'), 180);
+  })();
+  </script>
+</body>
+</html>
